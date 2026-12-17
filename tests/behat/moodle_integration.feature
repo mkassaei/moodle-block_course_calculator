@@ -150,15 +150,14 @@ Feature: Course Calculator integrates with Moodle course and quiz pages
     And I should see "The answer is true."
 
   @a11y14
-  Scenario: Classic block regions keep calculator associations and keyboard state separate
-    Given the following config values are set as admin:
-      | theme | classic |
+  Scenario: Block regions keep calculator associations and keyboard state separate
+    Given the Course Calculator block-region fixture theme is active
     And the following "blocks" exist:
       | blockname         | contextlevel | reference | pagetypepattern | defaultregion | configdata                                                                         |
       | course_calculator | Course       | CALC101   | course-view-*   | side-pre      |                                                                                    |
       | course_calculator | Course       | CALC101   | course-view-*   | side-post     | Tzo4OiJzdGRDbGFzcyI6MTp7czoxNDoiY2FsY3VsYXRvcm1vZGUiO3M6MTA6InNjaWVudGlmaWMiO30= |
     When I am on the "Calculator course" course page logged in as student1
-    Then the Course Calculators should have distinct associations in the "classic" theme
+    Then the Course Calculators should have distinct associations in the block-region fixture theme
     And the Course Calculator input should have an accessible name and error description
     And the Course Calculator input should not be focused
     When I set the focus on the ".advanced-calculator[data-mode='basic'] input" "css_element"

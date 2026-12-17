@@ -123,7 +123,24 @@ jobs:
           # Keep the pack outside the Behat dataroot so it survives scenario resets.
           moodle-plugin-ci add-config '$CFG->langotherroot = getenv("RUNNER_TEMP") . "/moodle-lang";'
           moodle-plugin-ci add-config '$CFG->behat_extraallowedsettings[] = "langotherroot";'
-          moodle-plugin-ci behat --profile chrome --start-servers --auto-rerun 1
+          # Installation may have cached the language menu before the Finnish pack was provisioned.
+          BEHAT_CLI=1 php -d output_buffering=4096 <<'PHP'
+          <?php
+          define('CLI_SCRIPT', true);
+          require 'moodle/vendor/autoload.php';
+          require 'moodle/config.php';
+          if (!defined('BEHAT_SITE_RUNNING') || !BEHAT_SITE_RUNNING) {
+              throw new RuntimeException('The language preflight must use the initialized Behat site.');
+          }
+          $strings = get_string_manager();
+          $strings->reset_caches();
+          if (!isset($strings->get_list_of_translations()['fi']) ||
+                  $strings->get_string('login', 'moodle', null, 'fi') === $strings->get_string('login', 'moodle', null, 'en')) {
+              throw new RuntimeException('The initialized Behat site could not load the Finnish core language pack.');
+          }
+          echo "Finnish is available in the initialized Behat site.\n";
+          PHP
+          moodle-plugin-ci behat --profile chrome --start-servers --auto-rerun 0
 
       - name: Mark cancelled jobs as failed
         if: ${{ cancelled() }}

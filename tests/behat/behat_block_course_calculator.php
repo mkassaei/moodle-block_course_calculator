@@ -545,12 +545,34 @@ JS;
     }
 
     /**
+     * Choose the bundled theme for the block-region integration scenario.
+     *
+     * @return string Theme name
+     */
+    private function get_block_region_fixture_theme(): string {
+        global $CFG;
+
+        return (int)$CFG->branch >= 503 ? 'boost' : 'classic';
+    }
+
+    /**
+     * Set the theme for the two-block integration scenario.
+     *
+     * @Given /^the Course Calculator block-region fixture theme is active$/
+     */
+    public function the_course_calculator_block_region_fixture_theme_is_active(): void {
+        set_config('theme', $this->get_block_region_fixture_theme());
+    }
+
+    /**
      * Verify each rendered calculator is associated with its own Moodle block and history headings.
      *
      * @Then /^the Course Calculators should have distinct associations in the "(boost|classic)" theme$/
-     * @param string $theme Expected stock theme
+     * @Then /^the Course Calculators should have distinct associations in the block-region fixture theme$/
+     * @param string|null $theme Explicit theme or the bundled theme used by the region fixture
      */
-    public function the_course_calculators_should_have_distinct_associations(string $theme): void {
+    public function the_course_calculators_should_have_distinct_associations(?string $theme = null): void {
+        $theme ??= $this->get_block_region_fixture_theme();
         $script = <<<'JS'
 (theme => {
     const calculators = [...document.querySelectorAll('.block_course_calculator .advanced-calculator')];

@@ -75,6 +75,8 @@ On Moodle 5.1.8, decimal-point answers kept their intended value at final submis
 
 The plugin includes Behat acceptance tests for both modes and PHPUnit tests for the rendered display in English and Finnish. Moodle Plugin CI runs both suites on the four supported Moodle branches with PostgreSQL.
 
+The two-block integration scenario uses Classic on Moodle 5.0–5.2 and Boost on Moodle 5.3, where Classic is no longer bundled. Boost renders the block assigned to Classic's former `side-post` region in its default drawer. The scenario runs the same association, error, status and keyboard assertions in both themes. Hosted CI verifies Finnish in the initialized Behat site before running the suite once. [Moodle 5.3 theme details](https://docs.moodle.org/503/en/admin/setting/themesettingboost)
+
 Current automated coverage includes:
 
 - basic calculations
