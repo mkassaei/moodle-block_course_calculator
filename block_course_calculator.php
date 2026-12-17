@@ -88,6 +88,9 @@ class block_course_calculator extends block_base {
             'errorfactorial',
             'errordomain',
             'erroroverflow',
+            'errorexponentdigits',
+            'errorunclosedparenthesis',
+            'errorunmatchedclosingparenthesis',
         ], 'block_course_calculator');
         $this->page->requires->js_call_amd(
             'block_course_calculator/calculator',

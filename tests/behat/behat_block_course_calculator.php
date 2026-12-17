@@ -222,6 +222,35 @@ class behat_block_course_calculator extends behat_base {
     }
 
     /**
+     * Send browser keys to the focused element, using the numeric keypad for arithmetic operators.
+     *
+     * @When /^I enter "([^"]*)" using the Course Calculator keyboard$/
+     * @param string $keys Keys to send without changing focus
+     */
+    public function i_enter_using_the_course_calculator_keyboard(string $keys): void {
+        $numpad = [
+            '+' => behat_keys::ADD,
+            '-' => behat_keys::SUBTRACT,
+            '*' => behat_keys::MULTIPLY,
+            '/' => behat_keys::DIVIDE,
+        ];
+        $session = $this->getSession();
+        self::require_javascript_in_session($session);
+        self::type_keys($session, array_map(static fn(string $key): string => $numpad[$key] ?? $key, str_split($keys)));
+    }
+
+    /**
+     * Require the local Finnish language pack without starting a download.
+     *
+     * @Given /^the Finnish language pack is available locally$/
+     */
+    public function the_finnish_language_pack_is_available_locally(): void {
+        if (!array_key_exists('fi', get_string_manager()->get_list_of_translations())) {
+            throw new \RuntimeException('Install the Finnish language pack locally before running this scenario.');
+        }
+    }
+
+    /**
      * Type an expression into the calculator display.
      *
      * @When /^I type "([^"]*)" in the Course Calculator block$/
@@ -248,6 +277,20 @@ class behat_block_course_calculator extends behat_base {
     }
 
     /**
+     * Set the display through its DOM property without dispatching an input event.
+     *
+     * @When /^the Course Calculator display value changes to "([^"]*)" without an input event$/
+     * @param string $expression Text to put in the display
+     */
+    public function the_course_calculator_display_value_changes_without_input(string $expression): void {
+        $this->find('css', '.block_course_calculator [data-region="display"]');
+        $this->getSession()->executeScript(
+            'document.querySelector(\'.block_course_calculator [data-region="display"]\').value = ' .
+                json_encode($expression) . ';'
+        );
+    }
+
+    /**
      * Paste into the focused display without selecting its current contents.
      *
      * @When /^I paste "([^"]*)" at the cursor in the Course Calculator block$/
@@ -264,6 +307,69 @@ class behat_block_course_calculator extends behat_base {
             "value: {getData: function(type) {return type === 'text/plain' ? " . $escaped . " : '';}}" .
             "});" .
             "input.dispatchEvent(event);"
+        );
+    }
+
+    /**
+     * Insert replacement text through the browser's editing command, without a calculator keydown.
+     *
+     * @When /^I replace the Course Calculator display with "([^"]*)" using native text input$/
+     * @param string $text
+     * @return void
+     */
+    public function i_replace_the_course_calculator_display_using_native_input(string $text): void {
+        $this->getSession()->executeScript(
+            "var input = document.querySelector('.block_course_calculator [data-region=\"display\"]');" .
+            "input.focus();" .
+            "input.select();" .
+            "if (!document.execCommand('insertText', false, " . json_encode($text) . ")) {" .
+            "throw new Error('The browser could not insert replacement text.');" .
+            "}"
+        );
+    }
+
+    /**
+     * Verify the calculator's copy handler for the current browser selection.
+     *
+     * @Then /^the Course Calculator copy data should be "([^"]*)"$/
+     * @param string $expected
+     * @return void
+     */
+    public function the_course_calculator_copy_data_should_be(string $expected): void {
+        $actual = $this->getSession()->evaluateScript(
+            "(function() {" .
+            "var input = document.querySelector('.block_course_calculator [data-region=\"display\"]');" .
+            "var copied = null;" .
+            "var event = new Event('copy', {bubbles: true, cancelable: true});" .
+            "Object.defineProperty(event, 'clipboardData', {" .
+            "value: {setData: function(type, text) {if (type === 'text/plain') {copied = text;}}}" .
+            "});" .
+            "input.dispatchEvent(event);" .
+            "return copied;" .
+            "})()"
+        );
+        if ($actual !== $expected) {
+            throw new \Exception('Expected calculator copy data ' . json_encode($expected) . ' but got ' . json_encode($actual));
+        }
+    }
+
+    /**
+     * Simulate the event order where the IME key arrives after compositionend.
+     *
+     * @When /^I simulate committing "([^"]*)" with the late IME key "(Enter|Escape)" in the Course Calculator block$/
+     * @param string $expression
+     * @param string $key
+     * @return void
+     */
+    public function i_simulate_a_late_ime_key(string $expression, string $key): void {
+        $this->getSession()->executeScript(
+            "var input = document.querySelector('.block_course_calculator [data-region=\"display\"]');" .
+            "input.focus();" .
+            "input.dispatchEvent(new CompositionEvent('compositionstart'));" .
+            "input.value = " . json_encode($expression) . ";" .
+            "input.dispatchEvent(new CompositionEvent('compositionend', {data: input.value}));" .
+            "input.dispatchEvent(new KeyboardEvent('keydown', {" .
+            "key: " . json_encode($key) . ", keyCode: 229, bubbles: true, cancelable: true}));"
         );
     }
 
@@ -287,9 +393,10 @@ class behat_block_course_calculator extends behat_base {
     }
 
     /**
-     * Check that the result is announced without moving focus.
+     * Check the text written to the polite status region.
      *
      * @Then /^the Course Calculator should announce "([^"]*)"$/
+     * @Then /^the Course Calculator polite status should be "([^"]*)"$/
      * @param string $expected
      * @return void
      */
@@ -303,31 +410,187 @@ class behat_block_course_calculator extends behat_base {
         );
         $announcement = $this->find('css', '.block_course_calculator [data-region="announcement"]');
         if (!$announcement || trim($announcement->getText()) !== $expected) {
-            throw new \Exception('The calculator result was not announced as expected.');
+            throw new \Exception('The calculator polite status did not contain the expected text.');
         }
     }
 
     /**
-     * Check that the display has an accessible name and an associated error message.
+     * Record each nonempty DOM insertion into the first calculator's polite region.
+     *
+     * @Given /^I record Course Calculator status messages$/
+     */
+    public function i_record_course_calculator_status_messages(): void {
+        $this->getSession()->executeScript(<<<'JS'
+const node = document.querySelector('.block_course_calculator [data-region="announcement"]');
+window.courseCalculatorStatusObserver?.disconnect();
+window.courseCalculatorStatusMessages = [];
+window.courseCalculatorStatusObserver = new MutationObserver(records => {
+    for (const record of records) {
+        for (const added of record.addedNodes) {
+            if (added.textContent) {
+                window.courseCalculatorStatusMessages.push(added.textContent);
+            }
+        }
+    }
+});
+window.courseCalculatorStatusObserver.observe(node, {childList: true});
+JS);
+    }
+
+    /**
+     * Activate buttons in one browser task so no scheduled status can run between actions.
+     *
+     * @When /^I activate the following Course Calculator actions in one browser task:$/
+     * @param \Behat\Gherkin\Node\TableNode $table Action and optional button value
+     */
+    public function i_activate_course_calculator_actions_in_one_browser_task(\Behat\Gherkin\Node\TableNode $table): void {
+        $actions = json_encode($table->getRows(), JSON_THROW_ON_ERROR);
+        $this->getSession()->executeScript('const actions = ' . $actions . ';' . <<<'JS'
+const calculator = document.querySelector('.block_course_calculator .advanced-calculator');
+const buttons = Array.from(calculator.querySelectorAll('button[data-action]'));
+for (const [action, value = ''] of actions) {
+    const button = buttons.find(candidate => candidate.dataset.action === action && (candidate.dataset.value || '') === value);
+    if (!button) {
+        throw new Error(`Missing calculator button for ${action} ${value}`);
+    }
+    button.click();
+}
+JS);
+    }
+
+    /**
+     * Compare all recorded status insertions after the scheduled updates have had time to run.
+     *
+     * @Then /^the recorded Course Calculator status messages should be:$/
+     * @param \Behat\Gherkin\Node\TableNode $table Expected messages, with an empty row for silence
+     */
+    public function the_recorded_course_calculator_status_messages_should_be(\Behat\Gherkin\Node\TableNode $table): void {
+        $session = $this->getSession();
+        // Schedule the barrier after the actions and after the live-region timers' delay.
+        $session->executeScript(
+            'window.courseCalculatorStatusSettled = false;' .
+            'setTimeout(() => { window.courseCalculatorStatusSettled = true; }, 150);'
+        );
+        if (!$session->wait(3000, 'window.courseCalculatorStatusSettled')) {
+            throw new \Exception('The calculator status observation did not finish.');
+        }
+        $actual = json_decode($session->evaluateScript('JSON.stringify(window.courseCalculatorStatusMessages)'), true);
+        $expected = array_values(array_filter(array_column($table->getRows(), 0), static fn(string $message): bool => $message !== ''));
+        if ($actual !== $expected) {
+            throw new \Exception('Expected status updates ' . json_encode($expected) . ' but recorded ' . json_encode($actual));
+        }
+    }
+
+    /**
+     * Check that the polite region of each instance contains its own status.
+     *
+     * @Then /^the Course Calculator polite statuses should be in order:$/
+     * @param \Behat\Gherkin\Node\TableNode $table Expected text by instance
+     */
+    public function the_course_calculator_polite_statuses_should_be_in_order(\Behat\Gherkin\Node\TableNode $table): void {
+        $expected = array_column($table->getRows(), 0);
+        $script = <<<'JS'
+JSON.stringify(Array.from(document.querySelectorAll('.block_course_calculator [data-region="announcement"]'),
+    node => node.textContent))
+JS;
+        $session = $this->getSession();
+        $session->wait(1000, '(' . $script . ') === ' . json_encode(json_encode($expected)));
+        $actual = json_decode($session->evaluateScript($script), true);
+        if ($actual !== $expected) {
+            throw new \Exception('The calculator status text did not match the expected text by instance.');
+        }
+    }
+
+    /**
+     * Check the native label and the descriptions for every calculator on the page.
      *
      * @Then /^the Course Calculator input should have an accessible name and error description$/
      * @return void
      */
     public function the_course_calculator_input_should_have_an_accessible_name_and_error_description(): void {
-        $input = $this->find('css', '.block_course_calculator [data-region="display"]');
-        if (!$input || !$input->getAttribute('aria-label') || !$input->getAttribute('aria-describedby')) {
-            throw new \Exception('The calculator input is missing its accessible name or error description.');
+        $script = <<<'JS'
+(function() {
+    const calculators = Array.from(document.querySelectorAll('.block_course_calculator .advanced-calculator'));
+    return calculators.length > 0 && calculators.every(calculator => {
+        const input = calculator.querySelector('[data-region="display"]');
+        const hint = calculator.querySelector('.advanced-calculator__hint');
+        const error = calculator.querySelector('[data-region="error"]');
+        const pending = calculator.querySelector('[data-region="pending-operation"]');
+        if (!input || !hint || !error || !input.id || document.getElementById(input.id) !== input) {
+            return false;
         }
-        $describedby = $input->getAttribute('aria-describedby');
-        $error = $this->find('css', '#' . $describedby);
-        if (!$error || $error->getAttribute('role') !== 'alert' || $error->getAttribute('aria-live') !== 'assertive') {
-            throw new \Exception('The calculator input error description is not an alert.');
+        const basic = calculator.dataset.mode === 'basic';
+        if (basic !== Boolean(pending) || (pending && (!pending.hidden || pending.hasAttribute('tabindex') ||
+                pending.hasAttribute('aria-live') || pending.hasAttribute('role')))) {
+            return false;
         }
-        $display = $this->getSession()->evaluateScript(
-            "getComputedStyle(document.querySelector('.block_course_calculator [data-region=\"error\"]')).display"
-        );
-        if ($display === 'none') {
-            throw new \Exception('The calculator error alert is hidden from assistive technology.');
+        const label = input.labels[0];
+        const descriptions = (input.getAttribute('aria-describedby') || '').trim().split(/\s+/);
+        const targets = basic ? [error, pending, hint] : [error, hint];
+        return input.labels.length === 1 && calculator.contains(label) && label.textContent.trim() !== '' &&
+            label.getClientRects().length > 0 && getComputedStyle(label).visibility === 'visible' &&
+            !input.hasAttribute('aria-label') && !input.hasAttribute('aria-labelledby') &&
+            descriptions.length === targets.length &&
+            targets.every((target, index) => document.getElementById(descriptions[index]) === target) &&
+            hint.textContent.trim() !== '' &&
+            error === input.nextElementSibling && error.getAttribute('role') === 'alert' &&
+            error.getAttribute('aria-live') === 'assertive' && getComputedStyle(error).display !== 'none';
+    });
+})()
+JS;
+        if (!$this->getSession()->evaluateScript($script)) {
+            throw new \Exception('A calculator input has an incorrect visible label or description association.');
+        }
+    }
+
+    /**
+     * Verify each rendered calculator is associated with its own Moodle block and history headings.
+     *
+     * @Then /^the Course Calculators should have distinct associations in the "(boost|classic)" theme$/
+     * @param string $theme Expected stock theme
+     */
+    public function the_course_calculators_should_have_distinct_associations(string $theme): void {
+        $script = <<<'JS'
+(theme => {
+    const calculators = [...document.querySelectorAll('.block_course_calculator .advanced-calculator')];
+    const ids = [...document.querySelectorAll('[id]')].map(element => element.id);
+    const unique = id => id && ids.indexOf(id) === ids.lastIndexOf(id) && ids.includes(id);
+    const stylesheet = [...document.styleSheets].some(sheet => sheet.href?.includes(`/theme/styles.php/${theme}/`));
+    return stylesheet && calculators.length > 0 && calculators.every(calculator => {
+        const block = calculator.closest('.block_course_calculator');
+        const blockHeading = block.querySelector('h3.card-title');
+        const history = calculator.querySelector('ol[data-region="history"]');
+        const historyHeading = calculator.querySelector('h4.advanced-calculator__history-title');
+        return blockHeading?.textContent.trim() && unique(blockHeading.id) &&
+            block.getAttribute('aria-labelledby') === blockHeading.id &&
+            historyHeading?.textContent.trim() && unique(historyHeading.id) &&
+            history?.getAttribute('aria-labelledby') === historyHeading.id &&
+            unique(calculator.id) && [...calculator.querySelectorAll('[id]')].every(element => unique(element.id)) &&
+            calculator.querySelectorAll('[role="alert"][aria-live="assertive"]').length === 1 &&
+            calculator.querySelectorAll('[role="status"][aria-live="polite"]').length === 1;
+    });
+})
+JS;
+        if (!$this->getSession()->evaluateScript($script . '(' . json_encode($theme) . ')')) {
+            throw new \Exception('The expected theme or a unique calculator block, heading or live region association is missing.');
+        }
+    }
+
+    /**
+     * Check the text referenced by each Basic calculator's pending operation description.
+     *
+     * @Then /^the Course Calculator pending descriptions should be in order:$/
+     * @param \Behat\Gherkin\Node\TableNode $table Expected text by instance
+     */
+    public function the_course_calculator_pending_descriptions_should_be_in_order(\Behat\Gherkin\Node\TableNode $table): void {
+        $script = <<<'JS'
+JSON.stringify(Array.from(document.querySelectorAll('.block_course_calculator .advanced-calculator[data-mode="basic"]'),
+    calculator => calculator.querySelector('[data-region="pending-operation"]')?.textContent ?? null))
+JS;
+        $actual = json_decode($this->getSession()->evaluateScript($script), true);
+        $expected = array_column($table->getRows(), 0);
+        if ($actual !== $expected) {
+            throw new \Exception('Expected pending descriptions ' . json_encode($expected) . ' but found ' . json_encode($actual));
         }
     }
 
@@ -351,65 +614,307 @@ class behat_block_course_calculator extends behat_base {
     }
 
     /**
-     * Check contrast of the calculator's text styles in the active Moodle theme.
+     * Exercise dark theme colors, with or without Bootstrap's optional color properties.
      *
-     * @Then /^the Course Calculator text contrast should meet WCAG AA$/
-     * @return void
+     * @When /^I use the "(dark|dark fallback)" calculator contrast fixture$/
+     * @param string $palette Dark contrast fixture to apply to this page
      */
-    public function the_course_calculator_text_contrast_should_meet_wcag_aa(): void {
-        $script = <<<'JS'
-(function() {
-    const selectors = [
-        '.advanced-calculator__mode',
-        '.advanced-calculator__hint',
-        '.advanced-calculator__history-title',
-        '.advanced-calculator__input',
-        '.advanced-calculator__btn:not(.advanced-calculator__btn--soft):not(.advanced-calculator__btn--accent)',
-        '.advanced-calculator__btn--soft',
-        '.advanced-calculator__btn--accent',
-        '.advanced-calculator__error',
-    ];
-    const calculator = document.querySelector('.block_course_calculator .advanced-calculator');
-    const error = calculator.querySelector('[data-region="error"]');
-    error.textContent = 'Example error';
-    error.classList.add('is-visible');
-    const parse = (value) => {
-        const match = value.match(/[\d.]+/g).map(Number);
-        return match.slice(0, 3);
-    };
-    const background = (element) => {
-        for (let node = element; node && node !== document.documentElement; node = node.parentElement) {
-            const value = getComputedStyle(node).backgroundColor;
-            if (value !== 'rgba(0, 0, 0, 0)' && value !== 'transparent') {
-                return parse(value);
-            }
+    public function i_use_the_calculator_contrast_fixture(string $palette): void {
+        $this->getSession()->executeScript(<<<'JS'
+document.documentElement.dataset.bsTheme = 'dark';
+document.documentElement.style.colorScheme = 'dark';
+JS);
+        if ($palette === 'dark fallback') {
+            $this->getSession()->executeScript(<<<'JS'
+const calculator = document.querySelector('.block_course_calculator .advanced-calculator');
+const properties = ['--bs-border-color', '--bs-secondary-color', '--bs-tertiary-bg', '--bs-secondary-bg',
+    '--bs-body-color', '--bs-secondary-text-emphasis', '--bs-link-color', '--bs-link-hover-color',
+    '--bs-danger-text-emphasis', '--bs-body-bg', '--bs-danger-bg-subtle', '--bs-primary-bg-subtle'];
+for (const property of properties) {
+    calculator.style.setProperty(property, 'initial');
+}
+JS);
         }
-        return [255, 255, 255];
+    }
+
+    /**
+     * Check rendered text, essential control boundaries, the selected checkmark or keyboard focus.
+     *
+     * @Then /^the Course Calculator (text|control|Equals hover|keyboard focus) contrast should meet WCAG AA(?: in (basic|scientific) mode)?$/
+     * @param string $scope Contrast check to perform
+     * @param string|null $mode Calculator mode to check on a page with multiple instances
+     */
+    public function the_course_calculator_contrast_should_meet_wcag_aa(string $scope, ?string $mode = null): void {
+        $session = $this->getSession();
+        $settled = $session->wait(1500, <<<'JS'
+document.querySelector('.block_course_calculator .advanced-calculator').getAnimations({subtree: true})
+    .every(animation => animation.playState !== 'running' ||
+        !['background-color', 'border-color'].includes(animation.transitionProperty))
+JS);
+        if (!$settled) {
+            throw new \Exception('Calculator color transitions did not settle.');
+        }
+
+        $script = <<<'JS'
+((scope, mode) => {
+    const selector = '.block_course_calculator .advanced-calculator';
+    const calculator = document.querySelector(mode ? selector + `[data-mode="${mode}"]` : selector);
+    const transparent = [0, 0, 0, 0];
+    const context = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+    const rgba = value => {
+        const rgb = value.match(/^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/);
+        if (rgb) {
+            return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), Number(rgb[4] ?? 1)];
+        }
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = value;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b, alpha] = context.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, alpha / 255];
     };
-    const luminance = (rgb) => {
-        const channels = rgb.map((value) => {
+    const overlay = (top, bottom) => {
+        const remaining = bottom[3] * (1 - top[3]);
+        const alpha = top[3] + remaining;
+        return alpha === 0 ? [...transparent] : [
+            ...top.slice(0, 3).map((value, i) => (value * top[3] + bottom[i] * remaining) / alpha), alpha,
+        ];
+    };
+
+    const probe = document.createElement('span');
+    probe.style.cssText = 'background: Canvas; position: absolute';
+    document.body.append(probe);
+    const pageCanvas = rgba(getComputedStyle(probe).backgroundColor);
+    probe.remove();
+
+    const paint = (element, color = [...transparent]) => {
+        for (let node = element; node; node = node.parentElement) {
+            const css = getComputedStyle(node);
+            if (css.backgroundImage !== 'none') {
+                throw new Error(`Contrast fixture requires a solid background at ${node.className}`);
+            }
+            color = overlay(color, rgba(css.backgroundColor));
+            color[3] *= Number(css.opacity);
+        }
+        return overlay(color, pageCanvas);
+    };
+    const luminance = color => {
+        const [r, g, b] = color.slice(0, 3).map(value => {
             const channel = value / 255;
-            return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
         });
-        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    return JSON.stringify(selectors.map((selector) => {
-        const element = calculator.querySelector(selector);
-        const foreground = parse(getComputedStyle(element).color);
-        const bg = background(element);
-        const values = [luminance(foreground), luminance(bg)].sort((a, b) => b - a);
-        return {selector: selector, ratio: (values[0] + 0.05) / (values[1] + 0.05)};
-    }));
-})()
+    const contrast = (a, b) => {
+        const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+        return (high + 0.05) / (low + 0.05);
+    };
+    const label = node => node.dataset.region || node.textContent.trim() || node.className;
+    const text = node => {
+        const css = getComputedStyle(node);
+        const large = parseFloat(css.fontSize) >= (Number(css.fontWeight) >= 700 ? 56 / 3 : 24);
+        return {label: label(node), ratio: contrast(paint(node, rgba(css.color)), paint(node)), minimum: large ? 3 : 4.5};
+    };
+
+    let results;
+    if (scope === 'text') {
+        const selectors = 'label, input, button, .advanced-calculator__mode, .advanced-calculator__hint, ' +
+            '[data-region="operation"], [data-region="error"], .advanced-calculator__history-title, ' +
+            '.advanced-calculator__history-expression, .advanced-calculator__history-result';
+        const visible = node => !node.matches(':disabled') && getComputedStyle(node).visibility === 'visible' &&
+            node.getClientRects().length > 0 && (node.matches('input') || node.textContent.trim() !== '');
+        results = Array.from(calculator.querySelectorAll(selectors)).filter(visible).map(text);
+    } else if (scope === 'control') {
+        // Clear history is identified by its text. The other controls need a visible boundary or fill.
+        const controls = calculator.querySelectorAll('input, button:not(:disabled):not([data-action="history-clear"])');
+        results = Array.from(controls, node => {
+            const css = getComputedStyle(node);
+            const adjacent = paint(node.parentElement);
+            const border = parseFloat(css.borderTopWidth) > 0 ? contrast(paint(node, rgba(css.borderTopColor)), adjacent) : 1;
+            return {label: `${label(node)} boundary`, ratio: Math.max(border, contrast(paint(node), adjacent)), minimum: 3};
+        });
+        if (calculator.dataset.mode === 'scientific') {
+            const check = calculator.querySelector('[aria-pressed="true"] > .advanced-calculator__angle-check');
+            const css = getComputedStyle(check);
+            const visible = css.visibility === 'visible' && parseFloat(css.borderRightWidth) > 0;
+            results.push({label: `${label(check.parentElement)} checkmark`, minimum: 3,
+                ratio: visible ? contrast(paint(check, rgba(css.borderRightColor)), paint(check)) : 1});
+        }
+    } else if (scope === 'Equals hover') {
+        const equals = calculator.querySelector('[data-action="evaluate"]:hover');
+        if (!equals) {
+            throw new Error('The pointer is not hovering over Equals');
+        }
+        results = [text(equals)];
+    } else {
+        const node = document.activeElement;
+        if (!calculator.contains(node) || !node.matches(':focus-visible')) {
+            throw new Error('Calculator keyboard focus is not visible');
+        }
+        const css = getComputedStyle(node);
+        const adjacent = paint(node.parentElement);
+        const visible = css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0;
+        results = [{label: `${label(node)} outline`, minimum: 3,
+            ratio: visible ? contrast(paint(node.parentElement, rgba(css.outlineColor)), adjacent) : 1}, text(node)];
+    }
+    return JSON.stringify(results);
+})
 JS;
-        $results = json_decode($this->getSession()->evaluateScript($script), true);
-        if (!is_array($results)) {
-            throw new \Exception('Could not calculate calculator text contrast.');
+        $arguments = json_encode($scope) . ', ' . json_encode($mode);
+        $results = json_decode($session->evaluateScript($script . '(' . $arguments . ')'), true);
+        if (!$results) {
+            throw new \Exception('Could not calculate calculator ' . $scope . ' contrast.');
         }
         foreach ($results as $result) {
-            if ($result['ratio'] < 4.5) {
-                throw new \Exception('Text contrast is below 4.5:1 for ' . $result['selector'] . '.');
+            if ($result['ratio'] < $result['minimum']) {
+                throw new \Exception(sprintf('%s contrast was %.2f:1 (required %.1f:1).',
+                    $result['label'], $result['ratio'], $result['minimum']));
             }
+        }
+    }
+
+    /**
+     * Check the rendered pointer targets in the open block drawer.
+     *
+     * @Then /^the Course Calculator pointer targets should meet WCAG 2\.5\.8$/
+     */
+    public function the_course_calculator_pointer_targets_should_meet_wcag(): void {
+        $session = $this->getSession();
+        $drawer = 'document.querySelector("#theme_boost-drawers-blocks")';
+        if (!$session->evaluateScript("$drawer.classList.contains('show')")) {
+            $this->find('css', '.drawer-toggler button[data-target="theme_boost-drawers-blocks"]')->click();
+        }
+        if (!$session->wait(2000, "$drawer.classList.contains('show') && " .
+                "$drawer.getBoundingClientRect().right <= window.innerWidth && document.fonts.status === 'loaded'")) {
+            throw new \Exception('The block drawer did not finish opening.');
+        }
+
+        $failures = $session->evaluateScript(<<<'JS'
+return (() => {
+    const calculators = [...document.querySelectorAll('#theme_boost-drawers-blocks .block_course_calculator .advanced-calculator')];
+    if (!calculators.length || calculators.some(calculator =>
+        !calculator.querySelector('button[data-action="history-clear"]') || !calculator.querySelector('input'))) {
+        return ['Calculator pointer targets were not rendered.'];
+    }
+
+    const targets = calculators.flatMap(calculator => [...calculator.querySelectorAll('button, input')]);
+    const neighbors = [...document.querySelectorAll('button, input, a[href], select, textarea, [role="button"], [role="link"]')];
+    const minimum = 24;
+    const radius = minimum / 2;
+    const center = rect => [(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2];
+    const bounds = node => node.getBoundingClientRect();
+    const hittable = (node, x, y) => node.contains(document.elementFromPoint(x, y));
+    const failures = [];
+    for (const target of targets) {
+        target.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+        const rect = bounds(target);
+        const [x, y] = center(rect);
+        const name = target.dataset.action || target.dataset.region;
+        const details = `${name} ${target.textContent.trim()} (${rect.width} × ${rect.height} CSS px)`;
+        if (!hittable(target, x, y)) {
+            failures.push(`${details} has an obscured or offscreen center`);
+            continue;
+        }
+
+        // Check a centered 24 px square just inside its edges to avoid boundary rounding in browser hit tests.
+        const offsets = [-radius + 0.1, radius - 0.1];
+        const fitsSquare = rect.width >= minimum && rect.height >= minimum &&
+            offsets.every(dx => offsets.every(dy => hittable(target, x + dx, y + dy)));
+        for (const neighbor of neighbors) {
+            if (target === neighbor || target.contains(neighbor) || neighbor.contains(target)) {
+                continue;
+            }
+            const other = bounds(neighbor);
+            const [otherX, otherY] = center(other);
+            if (!other.width || !other.height ||
+                    (!neighbor.closest('.advanced-calculator') && !hittable(neighbor, otherX, otherY))) {
+                continue;
+            }
+
+            const dx = Math.max(other.left - x, x - other.right, 0);
+            const dy = Math.max(other.top - y, y - other.bottom, 0);
+            const overlaps = Math.min(rect.right, other.right) > Math.max(rect.left, other.left) &&
+                Math.min(rect.bottom, other.bottom) > Math.max(rect.top, other.top);
+            // An undersized target's circle must clear other targets and their undersized circles.
+            const otherSmall = other.width < minimum || other.height < minimum;
+            const circleIntersects = Math.hypot(dx, dy) < radius ||
+                (otherSmall && Math.hypot(x - otherX, y - otherY) < minimum);
+            if (overlaps || (!fitsSquare && circleIntersects)) {
+                const label = neighbor.dataset.action || neighbor.dataset.region || neighbor.tagName;
+                failures.push(`${details} overlaps or has insufficient spacing from ${label} ${neighbor.textContent.trim()}`);
+            }
+        }
+    }
+    return failures;
+})()
+JS);
+        if ($failures) {
+            throw new \Exception(implode(PHP_EOL, $failures));
+        }
+    }
+
+    /**
+     * Simulate text-only enlargement by doubling each rendered font size in place.
+     *
+     * @When /^I double the rendered text size in the Course Calculators$/
+     */
+    public function i_double_the_rendered_calculator_text_size(): void {
+        $this->getSession()->executeScript(<<<'JS'
+const elements = [...document.querySelectorAll('.advanced-calculator, .advanced-calculator *')];
+const sizes = elements.map(element => parseFloat(getComputedStyle(element).fontSize));
+elements.forEach((element, index) => {
+    element.style.fontSize = `${2 * sizes[index]}px`;
+});
+JS);
+    }
+
+    /**
+     * Assert that the page, drawer and calculator reflow around their rendered contents.
+     *
+     * @Then /^the Course Calculators should fit in the viewport without horizontal scrolling$/
+     */
+    public function the_course_calculators_should_reflow(): void {
+        $failures = $this->getSession()->evaluateScript(<<<'JS'
+return (() => {
+    const drawer = document.querySelector('#theme_boost-drawers-blocks .drawercontent');
+    const calculators = [...drawer.querySelectorAll('.advanced-calculator')];
+    const failures = [];
+    const escapes = (outer, inner) => inner.left < outer.left - 1 || inner.right > outer.right + 1;
+    for (const element of [document.documentElement, drawer]) {
+        if (element.scrollWidth > element.clientWidth + 1) {
+            failures.push(`${element.tagName} ${element.className} scrolls horizontally by ${element.scrollWidth - element.clientWidth}px`);
+        }
+    }
+
+    if (!calculators.length) {
+        failures.push('The calculator blocks were not rendered in the drawer.');
+    }
+    const selector = 'label, button, .advanced-calculator__mode, .advanced-calculator__hint, ' +
+        '[data-region="operation"], [data-region="error"], .advanced-calculator__history-title, .advanced-calculator__history-item';
+    for (const calculator of calculators) {
+        const shell = calculator.querySelector('.advanced-calculator__shell');
+        const bounds = shell.getBoundingClientRect();
+        if (shell.scrollWidth > shell.clientWidth + 1 || escapes(drawer.getBoundingClientRect(), bounds)) {
+            failures.push(`${calculator.dataset.mode} calculator overflows its shell or drawer`);
+        }
+        for (const element of calculator.querySelectorAll(selector)) {
+            const box = element.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            if (escapes(bounds, box) || [...range.getClientRects()].some(rect =>
+                rect.width > 0 && rect.height > 0 && (escapes(bounds, rect) || escapes(box, rect)))) {
+                failures.push(`${calculator.dataset.mode} text overflows: ${element.textContent.trim()}`);
+            }
+        }
+        // A single-line input can scroll its text internally while the input itself fits the shell.
+        if (escapes(bounds, calculator.querySelector('input').getBoundingClientRect())) {
+            failures.push(`${calculator.dataset.mode} input overflows the shell`);
+        }
+    }
+    return failures;
+})()
+JS);
+        if ($failures) {
+            throw new \Exception(implode(PHP_EOL, $failures));
         }
     }
 
@@ -431,6 +936,43 @@ JS;
             if ($actual !== $this->normalise_calculator_text($expected[$index][0])) {
                 throw new \Exception('Calculator display ' . ($index + 1) . ' has unexpected value "' . $actual . '".');
             }
+        }
+    }
+
+    /**
+     * Check both the pressed state and its visible checkmark in each scientific calculator.
+     *
+     * @Then /^the Course Calculator selected angle modes should be in order:$/
+     * @param \Behat\Gherkin\Node\TableNode $table Expected mode for each calculator
+     * @return void
+     */
+    public function the_course_calculator_selected_angle_modes_should_be_in_order(\Behat\Gherkin\Node\TableNode $table): void {
+        $script = <<<'JS'
+(function() {
+    const calculators = document.querySelectorAll('.block_course_calculator .advanced-calculator[data-mode="scientific"]');
+    return JSON.stringify(Array.from(calculators, calculator => {
+        const angles = Array.from(calculator.querySelectorAll('button[data-action="angle-mode"]'));
+        const selected = angles.filter(button => button.getAttribute('aria-pressed') === 'true');
+        if (angles.length !== 2 || selected.length !== 1) {
+            return null;
+        }
+        const indicatorsMatch = angles.every(button => {
+            const active = button === selected[0];
+            const check = button.querySelector('.advanced-calculator__angle-check');
+            if (!check || button.getAttribute('aria-pressed') !== String(active)) {
+                return false;
+            }
+            const style = getComputedStyle(check);
+            return style.visibility === (active ? 'visible' : 'hidden') &&
+                parseFloat(style.borderBottomWidth) > 0 && parseFloat(style.borderRightWidth) > 0;
+        });
+        return indicatorsMatch ? selected[0].dataset.value : null;
+    }));
+})()
+JS;
+        $actual = json_decode($this->getSession()->evaluateScript($script), true);
+        if ($actual !== array_column($table->getRows(), 0)) {
+            throw new \Exception('The calculator angle selection or checkmark did not match the expected mode.');
         }
     }
 

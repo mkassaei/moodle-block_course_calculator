@@ -34,6 +34,15 @@ jobs:
           - MOODLE_502_STABLE
         database:
           - pgsql
+        include:
+          - moodle-branch: MOODLE_405_STABLE
+            language-version: '4.5'
+          - moodle-branch: MOODLE_500_STABLE
+            language-version: '5.0'
+          - moodle-branch: MOODLE_501_STABLE
+            language-version: '5.1'
+          - moodle-branch: MOODLE_502_STABLE
+            language-version: '5.2'
 
     steps:
       - name: Check out plugin
@@ -94,9 +103,27 @@ jobs:
         if: ${{ !cancelled() }}
         run: moodle-plugin-ci grunt --max-lint-warnings 0
 
+      - name: PHPUnit tests
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci phpunit
+
       - name: Behat features
         if: ${{ !cancelled() }}
-        run: moodle-plugin-ci behat --profile chrome --start-servers --auto-rerun 1
+        env:
+          LANGUAGE_VERSION: ${{ matrix.language-version }}
+        run: |
+          language_dir="$RUNNER_TEMP/moodle-lang"
+          archive="$RUNNER_TEMP/fi.zip"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$archive" "https://download.moodle.org/download.php/direct/langpack/$LANGUAGE_VERSION/fi.zip"
+          mkdir -p "$language_dir"
+          unzip -q "$archive" -d "$language_dir"
+          test -s "$language_dir/fi/langconfig.php"
+          test -s "$language_dir/fi/moodle.php"
+          # Keep the pack outside the Behat dataroot so it survives scenario resets.
+          moodle-plugin-ci add-config '$CFG->langotherroot = getenv("RUNNER_TEMP") . "/moodle-lang";'
+          moodle-plugin-ci add-config '$CFG->behat_extraallowedsettings[] = "langotherroot";'
+          moodle-plugin-ci behat --profile chrome --start-servers --auto-rerun 1
 
       - name: Mark cancelled jobs as failed
         if: ${{ cancelled() }}

@@ -29,11 +29,12 @@
 
 .block_course_calculator .advanced-calculator {
     --calc-border: var(--bs-border-color, #d7dde8);
+    --calc-control-border: var(--bs-secondary-color, #6b7280);
     --calc-panel: var(--bs-tertiary-bg, #f7f9fc);
     --calc-panel-strong: var(--bs-secondary-bg, #e7eef9);
     --calc-text: var(--bs-body-color, #1f2937);
     --calc-muted: var(--bs-secondary-text-emphasis, #565e64);
-    --calc-accent: var(--bs-primary, #0f6cbf);
+    --calc-accent: var(--bs-link-color, #0f6cbf);
     --calc-accent-strong: var(--bs-link-hover-color, #0b4f8a);
     --calc-danger: var(--bs-danger-text-emphasis, #a71d2a);
     --calc-surface: var(--bs-body-bg, #fff);
@@ -60,6 +61,7 @@
 
 .block_course_calculator .advanced-calculator__top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 0.5rem;
@@ -67,7 +69,10 @@
 
 .block_course_calculator .advanced-calculator__mode {
     display: inline-flex;
+    flex: 1 1 min-content;
     align-items: center;
+    min-width: 0;
+    max-width: max-content;
     padding: 0.15rem 0.5rem;
     border-radius: 999px;
     background: var(--calc-panel-strong);
@@ -76,6 +81,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+    overflow-wrap: break-word;
 }
 
 .block_course_calculator .advanced-calculator__screen {
@@ -96,9 +102,10 @@
 
 .block_course_calculator .advanced-calculator__input {
     width: 100%;
-    border: 1px solid var(--calc-border);
+    border: 1px solid var(--calc-control-border);
     border-radius: 0.7rem;
     background: var(--calc-surface);
+    color: var(--calc-text);
     padding: 0.65rem 0.75rem;
 }
 
@@ -131,20 +138,30 @@
 
 .block_course_calculator .advanced-calculator__history-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
 }
 
 .block_course_calculator .advanced-calculator__history-title {
+    min-width: 0;
+    margin: 0;
     color: var(--calc-muted);
+    font-family: inherit;
     font-size: 0.74rem;
     font-weight: 700;
+    line-height: inherit;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+    overflow-wrap: break-word;
 }
 
 .block_course_calculator .advanced-calculator__history-clear {
+    flex: 1 1 min-content;
+    min-width: 0;
+    max-width: max-content;
+    margin-inline-start: auto;
     border: 0;
     background: transparent;
     color: var(--calc-accent);
@@ -152,6 +169,7 @@
     font-size: 0.74rem;
     font-weight: 700;
     line-height: 1;
+    overflow-wrap: break-word;
 }
 
 .block_course_calculator .advanced-calculator__history-clear:hover,
@@ -195,10 +213,15 @@
 }
 
 .block_course_calculator .advanced-calculator__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35em;
     flex: 1 1 auto;
-    border: 1px solid var(--calc-border);
+    border: 1px solid var(--calc-control-border);
     border-radius: 0.6rem;
     background: var(--calc-surface);
+    color: var(--calc-text);
     padding: 0.45rem 0.55rem;
     font-size: 0.75rem;
     font-weight: 700;
@@ -210,22 +233,37 @@
     color: var(--calc-accent-strong);
 }
 
+.block_course_calculator .advanced-calculator__angle-check {
+    flex: none;
+    width: 0.4em;
+    height: 0.7em;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    box-sizing: border-box;
+    transform: rotate(45deg);
+    visibility: hidden;
+}
+
+.block_course_calculator .advanced-calculator__toggle[aria-pressed="true"] > .advanced-calculator__angle-check {
+    visibility: visible;
+}
+
+@media (forced-colors: active) {
+    .block_course_calculator .advanced-calculator__angle-check {
+        border-color: ButtonText;
+    }
+}
+
 .block_course_calculator .advanced-calculator__panel {
+    --calc-key-gap: 0.4rem;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.4rem;
-}
-
-.block_course_calculator .advanced-calculator__panel--scientific {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.block_course_calculator .advanced-calculator__panel--memory {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* Keep at most four columns and give larger button labels more room. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(3.2em, calc((100% - 3 * var(--calc-key-gap)) / 4))), 1fr));
+    gap: var(--calc-key-gap);
 }
 
 .block_course_calculator .advanced-calculator__btn {
-    border: 1px solid var(--calc-border);
+    border: 1px solid var(--calc-control-border);
     border-radius: 0.7rem;
     background: var(--calc-surface);
     color: var(--calc-text);
@@ -254,15 +292,16 @@
 }
 
 .block_course_calculator .advanced-calculator__btn--accent {
-    border-color: var(--calc-accent);
-    background: var(--calc-accent);
+    /* Keep the Boost-blue fills paired with white text independently of theme branding. */
+    border-color: var(--calc-control-border);
+    background: #0f6cbf;
     color: #fff;
 }
 
 .block_course_calculator .advanced-calculator__btn--accent:hover,
 .block_course_calculator .advanced-calculator__btn--accent:focus {
-    border-color: var(--calc-accent-strong);
-    background: var(--calc-accent-strong);
+    border-color: var(--calc-control-border);
+    background: #0c5699;
 }
 
 .block_course_calculator .advanced-calculator__btn--soft {

@@ -31,12 +31,14 @@
 <div id="{{elementid}}" class="advanced-calculator" data-mode="{{#isbasic}}basic{{/isbasic}}{{#isscientific}}scientific{{/isscientific}}">
     <div class="advanced-calculator__shell">
         <div class="advanced-calculator__top">
+            <label for="{{elementid}}-display" class="me-auto mb-0 text-break">{{#str}}inputlabel, block_course_calculator{{/str}}</label>
             <span class="advanced-calculator__mode">{{modebadge}}</span>
         </div>
 
         <div class="advanced-calculator__screen">
             <div class="advanced-calculator__operation" data-region="operation" aria-hidden="true"></div>
             <input
+                id="{{elementid}}-display"
                 type="text"
                 class="advanced-calculator__input"
                 data-region="display"
@@ -44,64 +46,80 @@
                 autocapitalize="off"
                 spellcheck="false"
                 inputmode="text"
-                aria-label="{{#str}}inputlabel, block_course_calculator{{/str}}"
-                aria-describedby="{{elementid}}-error"
+                aria-describedby="{{elementid}}-error {{#isbasic}}{{elementid}}-pending-operation {{/isbasic}}{{elementid}}-hint"
                 aria-invalid="false"
             >
             <div id="{{elementid}}-error" class="advanced-calculator__error" data-region="error" role="alert" aria-live="assertive" aria-atomic="true"></div>
             <div class="visually-hidden" data-region="announcement" role="status" aria-live="polite" aria-atomic="true"></div>
+            {{#isbasic}}
+            {{! The input description exposes the pending portion of the visually rendered operation once. }}
+            <span id="{{elementid}}-pending-operation" data-region="pending-operation" hidden></span>
+            {{/isbasic}}
         </div>
 
         <div class="advanced-calculator__history">
             <div class="advanced-calculator__history-header">
-                <div class="advanced-calculator__history-title">{{#str}}historytitle, block_course_calculator{{/str}}</div>
+                <h4 id="{{elementid}}-history-title" class="advanced-calculator__history-title">
+                    {{#str}}historytitle, block_course_calculator{{/str}}
+                </h4>
                 <button type="button" class="advanced-calculator__history-clear" data-action="history-clear">{{#str}}clearhistory, block_course_calculator{{/str}}</button>
             </div>
-            <ol class="advanced-calculator__history-list" data-region="history" aria-label="{{#str}}historytitle, block_course_calculator{{/str}}"></ol>
+            {{! Keep list semantics in Safari when CSS hides the list markers. }}
+            <ol class="advanced-calculator__history-list"
+                data-region="history"
+                role="list"
+                aria-labelledby="{{elementid}}-history-title"></ol>
         </div>
 
         <div class="advanced-calculator__panel advanced-calculator__panel--memory" role="group" aria-label="{{#str}}memorycontrols, block_course_calculator{{/str}}">
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="memory-clear" aria-label="{{#str}}memoryclear, block_course_calculator{{/str}}">{{#str}}memoryclearshort, block_course_calculator{{/str}}</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="memory-recall" aria-label="{{#str}}memoryrecall, block_course_calculator{{/str}}">{{#str}}memoryrecallshort, block_course_calculator{{/str}}</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="memory-add" aria-label="{{#str}}memoryadd, block_course_calculator{{/str}}">{{#str}}memoryaddshort, block_course_calculator{{/str}}</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="memory-subtract" aria-label="{{#str}}memorysubtract, block_course_calculator{{/str}}">{{#str}}memorysubtractshort, block_course_calculator{{/str}}</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="memory-clear" aria-label="{{#str}}memoryclearshort, block_course_calculator{{/str}}, {{#str}}memoryclear, block_course_calculator{{/str}}">{{#str}}memoryclearshort, block_course_calculator{{/str}}</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="memory-recall" aria-label="{{#str}}memoryrecallshort, block_course_calculator{{/str}}, {{#str}}memoryrecall, block_course_calculator{{/str}}">{{#str}}memoryrecallshort, block_course_calculator{{/str}}</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="memory-add" aria-label="{{#str}}memoryaddshort, block_course_calculator{{/str}}, {{#str}}memoryadd, block_course_calculator{{/str}}">{{#str}}memoryaddshort, block_course_calculator{{/str}}</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="memory-subtract" aria-label="{{#str}}memorysubtractshort, block_course_calculator{{/str}}, {{#str}}memorysubtract, block_course_calculator{{/str}}">{{#str}}memorysubtractshort, block_course_calculator{{/str}}</button>
         </div>
 
         {{#isscientific}}
         <div class="advanced-calculator__toggles" role="group" aria-label="{{#str}}anglemode, block_course_calculator{{/str}}">
-            <button type="button" class="advanced-calculator__toggle is-active" data-action="angle-mode" data-value="DEG" aria-pressed="true" aria-label="{{#str}}degrees, block_course_calculator{{/str}}">{{#str}}degreesshort, block_course_calculator{{/str}}</button>
-            <button type="button" class="advanced-calculator__toggle" data-action="angle-mode" data-value="RAD" aria-pressed="false" aria-label="{{#str}}radians, block_course_calculator{{/str}}">{{#str}}radiansshort, block_course_calculator{{/str}}</button>
+            <button type="button" class="advanced-calculator__toggle is-active" data-action="angle-mode" data-value="DEG" aria-pressed="true" aria-label="{{#str}}degreesshort, block_course_calculator{{/str}}, {{#str}}degrees, block_course_calculator{{/str}}">
+                <span class="advanced-calculator__angle-check" aria-hidden="true"></span>
+                {{#str}}degreesshort, block_course_calculator{{/str}}
+            </button>
+            <button type="button" class="advanced-calculator__toggle" data-action="angle-mode" data-value="RAD" aria-pressed="false" aria-label="{{#str}}radiansshort, block_course_calculator{{/str}}, {{#str}}radians, block_course_calculator{{/str}}">
+                <span class="advanced-calculator__angle-check" aria-hidden="true"></span>
+                {{#str}}radiansshort, block_course_calculator{{/str}}
+            </button>
         </div>
         <div class="advanced-calculator__panel advanced-calculator__panel--scientific" role="group" aria-label="{{#str}}scientificfunctions, block_course_calculator{{/str}}">
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="sin(" aria-label="{{#str}}sine, block_course_calculator{{/str}}">sin</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="cos(" aria-label="{{#str}}cosine, block_course_calculator{{/str}}">cos</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="tan(" aria-label="{{#str}}tangent, block_course_calculator{{/str}}">tan</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="asin(" aria-label="{{#str}}arcsine, block_course_calculator{{/str}}">asin</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="acos(" aria-label="{{#str}}arccosine, block_course_calculator{{/str}}">acos</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="atan(" aria-label="{{#str}}arctangent, block_course_calculator{{/str}}">atan</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="ln(" aria-label="{{#str}}naturallogarithm, block_course_calculator{{/str}}">ln</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="log(" aria-label="{{#str}}commonlogarithm, block_course_calculator{{/str}}">log</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="exp(" aria-label="{{#str}}exponential, block_course_calculator{{/str}}">exp</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="abs(" aria-label="{{#str}}absolutevalue, block_course_calculator{{/str}}">abs</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="pow(" aria-label="{{#str}}powerfunction, block_course_calculator{{/str}}">pow</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="sin(" aria-label="sin, {{#str}}sine, block_course_calculator{{/str}}">sin</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="cos(" aria-label="cos, {{#str}}cosine, block_course_calculator{{/str}}">cos</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="tan(" aria-label="tan, {{#str}}tangent, block_course_calculator{{/str}}">tan</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="asin(" aria-label="asin, {{#str}}arcsine, block_course_calculator{{/str}}">asin</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="acos(" aria-label="acos, {{#str}}arccosine, block_course_calculator{{/str}}">acos</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="atan(" aria-label="atan, {{#str}}arctangent, block_course_calculator{{/str}}">atan</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="ln(" aria-label="ln, {{#str}}naturallogarithm, block_course_calculator{{/str}}">ln</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="log(" aria-label="log, {{#str}}commonlogarithm, block_course_calculator{{/str}}">log</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="exp(" aria-label="exp, {{#str}}exponential, block_course_calculator{{/str}}">exp</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="abs(" aria-label="abs, {{#str}}absolutevalue, block_course_calculator{{/str}}">abs</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="func" data-value="pow(" aria-label="pow, {{#str}}powerfunction, block_course_calculator{{/str}}">pow</button>
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="insert" data-value="pi" aria-label="{{#str}}pi, block_course_calculator{{/str}}">pi</button>
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="insert" data-value="e" aria-label="{{#str}}eulersnumber, block_course_calculator{{/str}}">e</button>
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="insert" data-value="(" aria-label="{{#str}}openparenthesis, block_course_calculator{{/str}}">(</button>
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="insert" data-value=")" aria-label="{{#str}}closeparenthesis, block_course_calculator{{/str}}">)</button>
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="insert" data-value="^" aria-label="{{#str}}power, block_course_calculator{{/str}}">^</button>
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="insert" data-value=";" aria-label="{{#str}}argumentseparator, block_course_calculator{{/str}}">;</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="insert" data-value="E" aria-label="{{#str}}exponentnotation, block_course_calculator{{/str}}">E</button>
         </div>
         {{/isscientific}}
 
         <div class="advanced-calculator__panel" role="group" aria-label="{{#str}}calculatorbuttons, block_course_calculator{{/str}}">
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="percent" aria-label="{{#str}}percent, block_course_calculator{{/str}}">%</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="clear-entry" aria-label="{{#str}}clearentry, block_course_calculator{{/str}}">{{#str}}clearentryshort, block_course_calculator{{/str}}</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="clear" aria-label="{{#str}}clearall, block_course_calculator{{/str}}">{{#str}}clearallshort, block_course_calculator{{/str}}</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="backspace" aria-label="{{#str}}backspace, block_course_calculator{{/str}}">{{#str}}backspaceshort, block_course_calculator{{/str}}</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="clear-entry" aria-label="{{#str}}clearentryshort, block_course_calculator{{/str}}, {{#str}}clearentry, block_course_calculator{{/str}}">{{#str}}clearentryshort, block_course_calculator{{/str}}</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="clear" aria-label="{{#str}}clearallshort, block_course_calculator{{/str}}, {{#str}}clearall, block_course_calculator{{/str}}">{{#str}}clearallshort, block_course_calculator{{/str}}</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="backspace" aria-label="{{#str}}backspaceshort, block_course_calculator{{/str}}, {{#str}}backspace, block_course_calculator{{/str}}">{{#str}}backspaceshort, block_course_calculator{{/str}}</button>
 
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="unary" data-value="reciprocal" aria-label="{{#str}}reciprocal, block_course_calculator{{/str}}">1/x</button>
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="unary" data-value="square" aria-label="{{#str}}square, block_course_calculator{{/str}}">x2</button>
-            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="unary" data-value="sqrt" aria-label="{{#str}}squareroot, block_course_calculator{{/str}}">sqrt</button>
+            <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="unary" data-value="sqrt" aria-label="sqrt, {{#str}}squareroot, block_course_calculator{{/str}}">sqrt</button>
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--soft" data-action="insert" data-value="/" aria-label="{{#str}}divide, block_course_calculator{{/str}}">/</button>
 
             <button type="button" class="advanced-calculator__btn" data-action="insert" data-value="7">7</button>
@@ -130,7 +148,7 @@
             <button type="button" class="advanced-calculator__btn advanced-calculator__btn--accent" data-action="evaluate" aria-label="{{#str}}equals, block_course_calculator{{/str}}">=</button>
         </div>
 
-        <div class="advanced-calculator__hint">
+        <div id="{{elementid}}-hint" class="advanced-calculator__hint">
             {{#isbasic}}{{#str}}hintbasic, block_course_calculator{{/str}}{{/isbasic}}
             {{#isscientific}}{{#str}}hintscientific, block_course_calculator{{/str}}{{/isscientific}}
         </div>
