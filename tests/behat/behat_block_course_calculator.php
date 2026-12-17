@@ -475,7 +475,8 @@ JS);
             throw new \Exception('The calculator status observation did not finish.');
         }
         $actual = json_decode($session->evaluateScript('JSON.stringify(window.courseCalculatorStatusMessages)'), true);
-        $expected = array_values(array_filter(array_column($table->getRows(), 0), static fn(string $message): bool => $message !== ''));
+        $messages = array_column($table->getRows(), 0);
+        $expected = array_values(array_filter($messages, static fn(string $message): bool => $message !== ''));
         if ($actual !== $expected) {
             throw new \Exception('Expected status updates ' . json_encode($expected) . ' but recorded ' . json_encode($actual));
         }
@@ -640,7 +641,9 @@ JS);
     /**
      * Check rendered text, essential control boundaries, the selected checkmark or keyboard focus.
      *
-     * @Then /^the Course Calculator (text|control|Equals hover|keyboard focus) contrast should meet WCAG AA(?: in (basic|scientific) mode)?$/
+     * @Then /^the Course Calculator (text|control|Equals hover|keyboard focus) contrast should meet WCAG AA$/
+     * @Then /^the Course Calculator (text|control) contrast should meet WCAG AA in (basic|scientific) mode$/
+     * @Then /^the Course Calculator (Equals hover|keyboard focus) contrast should meet WCAG AA in (basic|scientific) mode$/
      * @param string $scope Contrast check to perform
      * @param string|null $mode Calculator mode to check on a page with multiple instances
      */
@@ -766,8 +769,12 @@ JS;
         }
         foreach ($results as $result) {
             if ($result['ratio'] < $result['minimum']) {
-                throw new \Exception(sprintf('%s contrast was %.2f:1 (required %.1f:1).',
-                    $result['label'], $result['ratio'], $result['minimum']));
+                throw new \Exception(sprintf(
+                    '%s contrast was %.2f:1 (required %.1f:1).',
+                    $result['label'],
+                    $result['ratio'],
+                    $result['minimum'],
+                ));
             }
         }
     }
@@ -783,8 +790,9 @@ JS;
         if (!$session->evaluateScript("$drawer.classList.contains('show')")) {
             $this->find('css', '.drawer-toggler button[data-target="theme_boost-drawers-blocks"]')->click();
         }
-        if (!$session->wait(2000, "$drawer.classList.contains('show') && " .
-                "$drawer.getBoundingClientRect().right <= window.innerWidth && document.fonts.status === 'loaded'")) {
+        $draweropen = "$drawer.classList.contains('show') && " .
+            "$drawer.getBoundingClientRect().right <= window.innerWidth && document.fonts.status === 'loaded'";
+        if (!$session->wait(2000, $draweropen)) {
             throw new \Exception('The block drawer did not finish opening.');
         }
 
@@ -881,7 +889,8 @@ return (() => {
     const escapes = (outer, inner) => inner.left < outer.left - 1 || inner.right > outer.right + 1;
     for (const element of [document.documentElement, drawer]) {
         if (element.scrollWidth > element.clientWidth + 1) {
-            failures.push(`${element.tagName} ${element.className} scrolls horizontally by ${element.scrollWidth - element.clientWidth}px`);
+            const overflow = element.scrollWidth - element.clientWidth;
+            failures.push(`${element.tagName} ${element.className} scrolls horizontally by ${overflow}px`);
         }
     }
 

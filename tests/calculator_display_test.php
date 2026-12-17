@@ -26,7 +26,9 @@ namespace block_course_calculator;
  */
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class calculator_display_test extends \basic_testcase {
-    /** Test English rendering for both modes. */
+    /**
+     * Test English rendering for both modes.
+     */
     public function test_english_display(): void {
         $this->assert_display_associations('en', 'Calculation', 'History', [
             'basic' => 'Type numbers and operators, then press Enter. Use a dot or comma for decimals.',
@@ -35,7 +37,9 @@ final class calculator_display_test extends \basic_testcase {
         ], ['DEG' => 'DEG, Degrees', 'RAD' => 'RAD, Radians']);
     }
 
-    /** Test Finnish rendering for both modes. */
+    /**
+     * Test Finnish rendering for both modes.
+     */
     public function test_finnish_display(): void {
         $this->assert_display_associations('fi', 'Laskutoimitus', 'Laskuhistoria', [
             'basic' => 'Kirjoita luvut ja laskumerkit ja paina Enter. Desimaalierottimeksi käy piste tai pilkku.',

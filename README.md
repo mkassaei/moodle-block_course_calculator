@@ -16,7 +16,7 @@
 
 ## Requirements
 
-Course Calculator v1.0.9 (build `2026121700`) supports Moodle 4.5, 5.0, 5.1 and 5.2. Development targets Moodle 5.x.
+Course Calculator v2.0.0 (build `2026121701`) supports Moodle 5.0, 5.1, 5.2 and 5.3. Sites on Moodle 4.x must upgrade Moodle before installing v2.0.0. The published v1.0.8 release remains available for compatible older sites.
 
 ## Installation
 
@@ -125,8 +125,9 @@ Extended assistive-technology coverage across screen-reader and browser combinat
 - Calculations use JavaScript floating point numbers. Completed noninteger results display up to ten decimal places, or up to eleven significant digits for very small values. Copying a completed result uses those displayed digits.
 - Basic retains the underlying calculation value until the user edits its displayed operand. Scientific retains the underlying value until the user edits the completed result. Scientific continuations and percentage operations write enough digits to keep their precision in the visible expression. Evaluation of an edited expression uses the digits in the input.
 
-## Changes in v1.0.9
+## Changes in v2.0.0
 
+- Require Moodle 5.0 and cover Moodle 5.0–5.3 in CI. Moodle 4.x support ends with this release.
 - Improve keyboard, caret, selection, clipboard and memory behavior in both modes. Physical Delete follows text-field behavior, and Scientific CE preserves an unfinished function or group prefix when clearing its operand.
 - Make Basic standalone percentage divide by 100 and allow the sign control to start a negative right operand.
 - In Scientific mode, start typed functions from Clear or a completed result. Square root, square and reciprocal support operand-first entry and select an editable placeholder when an operand is missing. Malformed grouping stays editable inside the unary expression and is rejected on evaluation.

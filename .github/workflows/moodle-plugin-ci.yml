@@ -12,7 +12,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_HOST_AUTH_METHOD: trust
@@ -28,21 +28,21 @@ jobs:
       fail-fast: false
       matrix:
         moodle-branch:
-          - MOODLE_405_STABLE
           - MOODLE_500_STABLE
           - MOODLE_501_STABLE
           - MOODLE_502_STABLE
+          - MOODLE_503_STABLE
         database:
           - pgsql
         include:
-          - moodle-branch: MOODLE_405_STABLE
-            language-version: '4.5'
           - moodle-branch: MOODLE_500_STABLE
             language-version: '5.0'
           - moodle-branch: MOODLE_501_STABLE
             language-version: '5.1'
           - moodle-branch: MOODLE_502_STABLE
             language-version: '5.2'
+          - moodle-branch: MOODLE_503_STABLE
+            language-version: '5.3'
 
     steps:
       - name: Check out plugin
@@ -63,7 +63,7 @@ jobs:
 
       - name: Initialise moodle-plugin-ci
         run: |
-          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci '^4.5.11'
           echo "$(pwd)/ci/bin" >> "$GITHUB_PATH"
           echo "$(pwd)/ci/vendor/bin" >> "$GITHUB_PATH"
           sudo locale-gen en_AU.UTF-8

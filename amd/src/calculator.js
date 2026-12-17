@@ -85,6 +85,33 @@ const createLocale = (decimalseparator) => ({
 });
 const NUMBER_PATTERN = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?/i;
 const SCIENTIFIC_TOKEN_PATTERN = new RegExp("[a-z_][a-z0-9_]*|" + NUMBER_PATTERN.source.slice(1), "gi");
+const countIntegerGroupingGaps = (literal, start, gaps) => {
+    const integerLength = literal.match(/^\d*/)[0].length;
+    const integerEnd = start + integerLength;
+    const decimal = literal[integerLength];
+    if ((decimal === "." || decimal === ",") &&
+            ((integerLength > 0 && gaps.has(integerEnd)) ||
+                (isDigit(literal[integerLength + 1]) && gaps.has(integerEnd + 1)))) {
+        return null;
+    }
+
+    let groupStart = start;
+    let count = 0;
+    for (let offset = start + 1; offset < integerEnd; offset += 1) {
+        const separator = gaps.get(offset);
+        if (!separator) {
+            continue;
+        }
+        const groupLength = offset - groupStart;
+        if (separator.length !== 1 || !/[ \u00a0\u202f]/.test(separator) ||
+                groupLength > 3 || (groupStart !== start && groupLength !== 3)) {
+            return null;
+        }
+        count += 1;
+        groupStart = offset;
+    }
+    return groupStart === start || integerEnd - groupStart === 3 ? count : null;
+};
 const normalizeScientificExpression = (expression) => {
     const compact = expression.replace(/\s+/g, "");
     if (compact === expression) {
@@ -108,32 +135,11 @@ const normalizeScientificExpression = (expression) => {
         if (isAlpha(token[0][0])) {
             continue;
         }
-        const start = token.index;
-        const integerLength = token[0].match(/^\d*/)[0].length;
-        const integerEnd = start + integerLength;
-        const decimal = token[0][integerLength] || "";
-        if ((decimal === "." || decimal === ",") &&
-                ((integerLength > 0 && gaps.has(integerEnd)) ||
-                    (isDigit(token[0][integerLength + 1]) && gaps.has(integerEnd + 1)))) {
+        const count = countIntegerGroupingGaps(token[0], token.index, gaps);
+        if (count === null) {
             return null;
         }
-        let groupStart = start;
-        for (let offset = start + 1; offset < integerEnd; offset += 1) {
-            const separator = gaps.get(offset);
-            if (!separator) {
-                continue;
-            }
-            const groupLength = offset - groupStart;
-            if (separator.length !== 1 || !/[ \u00a0\u202f]/.test(separator) ||
-                    groupLength > 3 || (groupStart !== start && groupLength !== 3)) {
-                return null;
-            }
-            digitGaps -= 1;
-            groupStart = offset;
-        }
-        if (groupStart !== start && integerEnd - groupStart !== 3) {
-            return null;
-        }
+        digitGaps -= count;
     }
     // Any remaining digit gap is outside an integer part, for example in a fraction or exponent.
     return digitGaps === 0 ? compact : null;
@@ -230,6 +236,15 @@ const localizeCanonicalNumber = (text, locale, usegrouping) => {
 
     return output + exponent;
 };
+const appendNumberDisplayOffsets = (displayOffsets, formatted, rawOffset, startsWithDigit, groupSeparator) => {
+    for (let offset = 0; offset < formatted.length; offset += 1) {
+        // Group separators and the zero added before a leading decimal have no source character.
+        if (formatted[offset] !== groupSeparator && (offset !== 0 || startsWithDigit)) {
+            rawOffset += 1;
+        }
+        displayOffsets.push(rawOffset);
+    }
+};
 const formatExpressionForDisplay = (expression, locale, displayOffsets) => {
     const source = String(expression || "");
     let output = "";
@@ -243,14 +258,7 @@ const formatExpressionForDisplay = (expression, locale, displayOffsets) => {
             const token = source.substring(index).match(NUMBER_PATTERN)[0];
             const formatted = localizeCanonicalNumber(canonicalNumberString(token), locale, true);
             if (displayOffsets) {
-                let rawOffset = index;
-                for (let offset = 0; offset < formatted.length; offset += 1) {
-                    // Group separators and the zero added before a leading decimal have no source character.
-                    if (formatted[offset] !== locale.groupSeparator && (offset !== 0 || isDigit(char))) {
-                        rawOffset += 1;
-                    }
-                    displayOffsets.push(rawOffset);
-                }
+                appendNumberDisplayOffsets(displayOffsets, formatted, index, isDigit(char), locale.groupSeparator);
             }
             output += formatted;
             index += token.length;
@@ -641,6 +649,21 @@ const representedFraction = (value) => {
     return safeFraction(numerator, denominator);
 };
 
+const addPiScales = (left, right, sign) => {
+    const a = left.piScale;
+    const b = right.piScale;
+    if (!a || !b) {
+        if (a && right.value === 0) {
+            return a;
+        }
+        return b && left.value === 0 ? {numerator: sign * b.numerator, denominator: b.denominator} : null;
+    }
+    const first = a.numerator * b.denominator;
+    const second = b.numerator * a.denominator;
+    return Number.isSafeInteger(first) && Number.isSafeInteger(second)
+        ? safeFraction(first + sign * second, a.denominator * b.denominator) : null;
+};
+
 const binaryPiScale = (operator, left, right) => {
     const a = left.piScale;
     const b = right.piScale;
@@ -649,17 +672,7 @@ const binaryPiScale = (operator, left, right) => {
         return null;
     }
     if (operator === "+" || operator === "-") {
-        const sign = operator === "+" ? 1 : -1;
-        if (!a || !b) {
-            if (a && right.value === 0) {
-                return a;
-            }
-            return b && left.value === 0 ? {numerator: sign * b.numerator, denominator: b.denominator} : null;
-        }
-        const first = a.numerator * b.denominator;
-        const second = b.numerator * a.denominator;
-        return Number.isSafeInteger(first) && Number.isSafeInteger(second)
-            ? safeFraction(first + sign * second, a.denominator * b.denominator) : null;
+        return addPiScales(left, right, operator === "+" ? 1 : -1);
     }
     if (operator === "*" && !(a && b)) {
         const scale = a || b;
@@ -671,6 +684,22 @@ const binaryPiScale = (operator, left, right) => {
         return divisor && safeFraction(a.numerator * divisor.denominator, a.denominator * divisor.numerator);
     }
     return null;
+};
+
+const evaluateBinaryOperator = (operator, left, right) => {
+    switch (operator) {
+        case "+": return left + right;
+        case "-": return left - right;
+        case "*": return left * right;
+        case "/":
+        case "%":
+            if (right === 0) {
+                throw new Error("errordivisionbyzero");
+            }
+            return operator === "/" ? left / right : left % right;
+        case "^": return realPower(left, right);
+        default: throw new Error("errorinvalidexpression");
+    }
 };
 
 const evaluateExpression = (expression, angleMode) => {
@@ -722,24 +751,7 @@ const evaluateExpression = (expression, angleMode) => {
         }
         const right = stack.pop();
         const left = stack.pop();
-        let value;
-        switch (token.value) {
-            case "+": value = left.value + right.value; break;
-            case "-": value = left.value - right.value; break;
-            case "*": value = left.value * right.value; break;
-            case "/":
-                if (right.value === 0) {
-                    throw new Error("errordivisionbyzero");
-                }
-                value = left.value / right.value; break;
-            case "%":
-                if (right.value === 0) {
-                    throw new Error("errordivisionbyzero");
-                }
-                value = left.value % right.value; break;
-            case "^": value = realPower(left.value, right.value); break;
-            default: throw new Error("errorinvalidexpression");
-        }
+        const value = evaluateBinaryOperator(token.value, left.value, right.value);
         stack.push({value: ensureFinite(value), piScale: trackPi ? binaryPiScale(token.value, left, right) : null});
     });
     if (stack.length !== 1) {
@@ -1801,6 +1813,23 @@ const bindStandardCalculator = (root, locale) => {
             reportError(exception.message);
         }
     };
+    const replaceOperandSign = (key) => {
+        const range = operandSelection();
+        const before = range.text.slice(0, range.start);
+        const after = range.text.slice(range.end);
+        if (/e$/i.test(before) && normalizeOperand(before + "0") !== null && /^[+-]?\d*$/.test(after)) {
+            if (/^[+-]/.test(after)) {
+                range.end += 1;
+            }
+            replaceOperandRange(range, key);
+            return true;
+        }
+        if (key === "-" && range.editing && !before && (!after || /^(?:\d|[.,]\d)/.test(after))) {
+            replaceOperandRange(range, key);
+            return true;
+        }
+        return false;
+    };
     const handleKeyboardKey = (key) => {
         if (/^[0-9]$/.test(key)) {
             inputDigit(key);
@@ -1810,21 +1839,8 @@ const bindStandardCalculator = (root, locale) => {
             inputDigit(",");
             return true;
         }
-        if (key === "+" || key === "-") {
-            const range = operandSelection();
-            const before = range.text.slice(0, range.start);
-            const after = range.text.slice(range.end);
-            if (/e$/i.test(before) && normalizeOperand(before + "0") !== null && /^[+-]?\d*$/.test(after)) {
-                if (/^[+-]/.test(after)) {
-                    range.end += 1;
-                }
-                replaceOperandRange(range, key);
-                return true;
-            }
-            if (key === "-" && range.editing && !before && (!after || /^(?:\d|[.,]\d)/.test(after))) {
-                replaceOperandRange(range, key);
-                return true;
-            }
+        if ((key === "+" || key === "-") && replaceOperandSign(key)) {
+            return true;
         }
         if (["+", "-", "*", "/"].includes(key)) {
             applyOperator(key);

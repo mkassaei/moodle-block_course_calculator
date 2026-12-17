@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_course_calculator';
-$plugin->version = 2026121700;
-$plugin->requires = 2024100700;
-$plugin->supported = [405, 502];
+$plugin->version = 2026121701;
+$plugin->requires = 2025041400;
+$plugin->supported = [500, 503];
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = 'v1.0.9';
+$plugin->release = 'v2.0.0';
